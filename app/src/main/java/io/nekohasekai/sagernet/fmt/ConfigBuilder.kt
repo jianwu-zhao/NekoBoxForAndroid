@@ -1057,7 +1057,7 @@ fun buildConfig(
 
         remoteDns.firstOrNull().let {
             // Always use direct DNS for urlTest
-            if (!forTest) addDnsServer("dns-remote", it ?: throw Exception("No remote DNS, check your settings!"), null, "dns-direct")
+            if (!forTest) addDnsServer("dns-remote", it ?: throw Exception("No remote DNS, check your settings!"), mainProxyTag, "dns-direct")
         }
         if (dnsHosts.isNotEmpty()) {
             dns.servers.add(DNSServerOptions().apply {
