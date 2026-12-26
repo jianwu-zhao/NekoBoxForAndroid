@@ -39,8 +39,8 @@ import (
 	"github.com/sagernet/sing-box/protocol/vless"
 	"github.com/sagernet/sing-box/protocol/vmess"
 	"github.com/sagernet/sing-box/protocol/wireguard"
+	"github.com/sagernet/sing-box/adapter/certificate"
 
-	"libcore/protocol/juicity"
 
 	_ "github.com/sagernet/sing-box/experimental/clashapi"
 	_ "github.com/sagernet/sing-box/transport/v2rayquic"
@@ -88,9 +88,7 @@ func nekoboxAndroidOutboundRegistry() *outbound.Registry {
 	hysteria.RegisterOutbound(registry)
 	tuic.RegisterOutbound(registry)
 	hysteria2.RegisterOutbound(registry)
-	juicity.RegisterOutbound(registry)
 
-	wireguard.RegisterOutbound(registry)
 
 	return registry
 }
@@ -131,5 +129,11 @@ func nekoboxAndroidDNSTransportRegistry(localTransport LocalDNSTransport) *dns.T
 func nekoboxAndroidServiceRegistry() *service.Registry {
 	registry := service.NewRegistry()
 
+	return registry
+}
+
+func nekoboxAndroidCertificateProviderRegistry() *certificate.Registry {
+	registry := certificate.NewRegistry()
+	// Built-in certificate providers: ACME, Tailscale, Origin CA
 	return registry
 }
