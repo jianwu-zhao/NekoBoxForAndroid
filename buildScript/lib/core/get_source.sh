@@ -9,7 +9,8 @@ pushd ..
 ####
 
 if [ ! -d "sing-box" ]; then
-  git clone --no-checkout "${SING_BOX_REPO:-https://github.com/starifly/sing-box.git}"
+  # clone into explicit directory "sing-box" regardless of remote repo name
+  git clone --no-checkout "${SING_BOX_REPO:-https://github.com/starifly/sing-box.git}" sing-box
 fi
 pushd sing-box
 git checkout "$COMMIT_SING_BOX"
