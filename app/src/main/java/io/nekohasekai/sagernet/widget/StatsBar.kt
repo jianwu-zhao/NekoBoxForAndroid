@@ -278,7 +278,12 @@ class StatsBar @JvmOverloads constructor(
         currentState = state
         updateHideOnScroll()
         if (state == BaseService.State.Connected) {
-            setStatus(app.getText(R.string.vpn_connected))
+            val base = app.getText(R.string.vpn_connected)
+            setStatus(
+                if (DataStore.globalMode) {
+                    context.getString(R.string.vpn_connected_global, base)
+                } else base
+            )
         } else {
             updateSpeed(0, 0)
             setStatus(

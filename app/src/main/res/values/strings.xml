@@ -647,6 +647,12 @@
     <string name="global_mode_summary">Bypass all routing rules and proxy all traffic through current node</string>
     <string name="global_mode_on">Global: ON</string>
     <string name="global_mode_off">Global: OFF</string>
+    <string name="vpn_connected_global">%1$s · Global</string>
+    <string name="global_mode_ignores_apps">Global Mode is on: per-app proxy selection is ignored</string>
+    <string name="check_update_no_release">No release published yet.</string>
+    <string name="migrate_from_other_app_hint">This is an isolated build (com.nb4a.yg). To reuse your previous nodes, export a backup in the old app and restore it here.</string>
+    <string name="migrate_from_other_app_title">Migrate from NekoBoxF</string>
+    <string name="migrate_from_other_app_go">Open Backup</string>
     <string name="mux_preference">Mulitplex</string>
     <string name="padding">Padding</string>
     <string name="network_change_reset_connections">Reset outbound connections when network changes</string>

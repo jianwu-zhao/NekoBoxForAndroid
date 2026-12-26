@@ -83,7 +83,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 .subText(SagerNet.appVersionNameForDisplay)
                                 .setOnClickAction {
                                     requireContext().launchCustomTab(
-                                        "https://github.com/MatsuriDayo/NekoBoxForAndroid/releases"
+                                        "https://github.com/jianwu-zhao/NekoBoxForAndroid/releases"
                                     )
                                 }
                                 .build())
@@ -183,7 +183,7 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                                 .text(R.string.github)
                                 .setOnClickAction {
                                     requireContext().launchCustomTab(
-                                        "https://github.com/MatsuriDayo/NekoBoxForAndroid"
+                                        "https://github.com/jianwu-zhao/NekoBoxForAndroid"
 
                                     )
                                 }
@@ -224,9 +224,9 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                     }
                     val response = client.newRequest().apply {
                         if (checkPreview) {
-                            setURL("https://api.github.com/repos/starifly/NekoBoxForAndroid/releases/tags/preview")
+                            setURL("https://api.github.com/repos/jianwu-zhao/NekoBoxForAndroid/releases/tags/preview")
                         } else {
-                            setURL("https://api.github.com/repos/starifly/NekoBoxForAndroid/releases/latest")
+                            setURL("https://api.github.com/repos/jianwu-zhao/NekoBoxForAndroid/releases/latest")
                         }
                     }.execute()
                     val release = JSONObject(Util.getStringBox(response.contentString))
@@ -272,7 +272,13 @@ class AboutFragment : ToolbarFragment(R.layout.layout_about) {
                 } catch (e: Exception) {
                     Logs.w(e)
                     runOnMainDispatcher {
-                        Toast.makeText(app, e.readableMessage, Toast.LENGTH_SHORT).show()
+                        // 仓库还没有 release 时 GitHub API 返回 404，此时应提示“暂无发布版本”而不是显示原始错误
+                        val msg = e.message.orEmpty()
+                        if (msg.contains("HTTP 404") || msg.contains("404")) {
+                            Toast.makeText(app, R.string.check_update_no_release, Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(app, e.readableMessage, Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
             }

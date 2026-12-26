@@ -219,6 +219,13 @@ class AppManagerActivity : ThemedActivity() {
             DataStore.proxyApps = true
         }
 
+        // 全局模式下分应用代理设置会被忽略（VpnService 强制所有应用走 VPN），这里明确提示并禁用编辑
+        if (DataStore.globalMode) {
+            binding.bypassGroup.isEnabled = false
+            binding.autoSelectProxyApps.isEnabled = false
+            Snackbar.make(binding.root, R.string.global_mode_ignores_apps, Snackbar.LENGTH_LONG).show()
+        }
+
         binding.bypassGroup.check(if (DataStore.bypass) R.id.appProxyModeBypass else R.id.appProxyModeOn)
         binding.bypassGroup.setOnCheckedChangeListener { _, checkedId ->
             when (checkedId) {

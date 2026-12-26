@@ -35,6 +35,7 @@ import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.GroupManager
 import io.nekohasekai.sagernet.database.ProfileManager
 import io.nekohasekai.sagernet.database.ProxyGroup
+import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.database.SubscriptionBean
 import io.nekohasekai.sagernet.database.preference.OnPreferenceDataStoreChangeListener
 import io.nekohasekai.sagernet.databinding.LayoutMainBinding
@@ -145,6 +146,27 @@ class MainActivity : ThemedActivity(),
                 .setPositiveButton(android.R.string.ok, null)
                 .show()
         }
+
+        showFirstRunMigrationHint()
+    }
+
+    /** 新包名首次启动且配置为空时，引导用户从原版 NekoBoxF 备份恢复节点 */
+    private fun showFirstRunMigrationHint() {
+        if (DataStore.firstRunMigrationShown) return
+        if (SagerDatabase.proxyDao.getAll().isNotEmpty()) {
+            DataStore.firstRunMigrationShown = true
+            return
+        }
+        if (DataStore.selectedProxy != 0L) return
+        DataStore.firstRunMigrationShown = true
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.migrate_from_other_app_title)
+            .setMessage(R.string.migrate_from_other_app_hint)
+            .setPositiveButton(R.string.migrate_from_other_app_go) { _, _ ->
+                displayFragmentWithId(R.id.nav_tools)
+            }
+            .setNegativeButton(R.string.no, null)
+            .show()
     }
 
     override fun onResume() {
@@ -527,6 +549,7 @@ class MainActivity : ThemedActivity(),
                     }.show()
                 }
             }
+            Key.GLOBAL_MODE -> binding.stats.changeState(DataStore.serviceState)
         }
     }
 

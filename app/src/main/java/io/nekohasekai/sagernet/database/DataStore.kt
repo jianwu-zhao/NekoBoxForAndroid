@@ -327,6 +327,7 @@ object DataStore : OnPreferenceDataStoreChangeListener {
         set(value) = configurationStore.putString("webdavPath", value)
 
     var globalMode by configurationStore.boolean(Key.GLOBAL_MODE)
+    var firstRunMigrationShown by configurationStore.boolean(Key.FIRST_RUN_MIGRATION_SHOWN)
 
     override fun onPreferenceDataStoreChanged(store: PreferenceDataStore, key: String) {
     }

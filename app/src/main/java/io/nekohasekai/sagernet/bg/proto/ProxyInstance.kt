@@ -18,6 +18,7 @@ class ProxyInstance(profile: ProxyEntity, var service: BaseService.Interface? = 
     var lastSelectorGroupId = -1L
     var lastGlobalMode = false
     var lastProxyApps = false
+    var lastConfigFingerprint = ""
     var displayProfileName = ServiceNotification.genTitle(profile)
 
     // for TrafficLooper
@@ -28,6 +29,7 @@ class ProxyInstance(profile: ProxyEntity, var service: BaseService.Interface? = 
         lastSelectorGroupId = super.config.selectorGroupId
         lastGlobalMode = DataStore.globalMode
         lastProxyApps = DataStore.proxyApps
+        lastConfigFingerprint = super.config.configFingerprint
         //
         if (notTmp) Logs.d(config.config)
         if (notTmp && BuildConfig.DEBUG) Logs.d(JavaUtil.gson.toJson(config.trafficMap))

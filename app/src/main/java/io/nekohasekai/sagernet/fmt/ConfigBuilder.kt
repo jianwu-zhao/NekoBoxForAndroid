@@ -45,6 +45,8 @@ import moe.matsuri.nb4a.utils.JavaUtil.gson
 import moe.matsuri.nb4a.utils.Util
 import moe.matsuri.nb4a.utils.listByLineOrComma
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import com.google.gson.JsonArray
+import com.google.gson.JsonObject
 
 const val TAG_MIXED = "mixed-in"
 
@@ -65,6 +67,9 @@ class ConfigBuildResult(
     var profileTagMap: Map<Long, String>,
     val selectorGroupId: Long,
 ) {
+    /** 用于判断是否需要真正重建配置的指纹（避免只比较 selector 导致其它设置改动被忽略） */
+    var configFingerprint: String = config.hashCode().toString()
+
     data class IndexEntity(var chain: LinkedHashMap<Int, ProxyEntity>)
 }
 
@@ -100,6 +105,56 @@ private fun serverHostOf(bean: AbstractBean): String? {
     return fallback
 }
 
+/**
+ * 自定义 sing-box 配置在全局模式下的改写：
+ * 保留原 outbounds/inbounds/dns，丢弃原 route 分流规则，把 route.final 指向主出站。
+ */
+fun buildGlobalModeCustomConfig(rawConfig: String, tagProxy: String): String {
+    return try {
+        val root = gson.fromJson(rawConfig, JsonObject::class.java) ?: return rawConfig
+        val outbounds = root.getAsJsonArray("outbounds")
+        val tags = mutableListOf<String>()
+        var selectorTag: String? = null
+        var hasDirect = false
+        if (outbounds != null) {
+            for (el in outbounds) {
+                val obj = el as? JsonObject ?: continue
+                val tag = obj.get("tag")?.takeIf { it.isJsonPrimitive }?.asString ?: continue
+                tags.add(tag)
+                if (tag == "direct") hasDirect = true
+                if (obj.get("type")?.takeIf { it.isJsonPrimitive }?.asString == "selector" && selectorTag == null) {
+                    selectorTag = tag
+                }
+            }
+        }
+        var mainTag = selectorTag ?: tags.firstOrNull { it != "direct" && it != "bypass" && it != "block" } ?: tagProxy
+        if (mainTag.isBlank()) mainTag = tagProxy
+
+        val route = root.getAsJsonObject("route") ?: JsonObject()
+        val rules = JsonArray()
+        val directTag = if (hasDirect) "direct" else null
+        if (directTag != null) {
+            rules.add(JsonObject().apply {
+                add("ip_is_private", com.google.gson.JsonPrimitive(true))
+                addProperty("outbound", directTag)
+            })
+        }
+        rules.add(JsonObject().apply {
+            val cidrs = JsonArray(); cidrs.add("224.0.0.0/3"); cidrs.add("ff00::/8")
+            add("ip_cidr", cidrs)
+            addProperty("action", "reject")
+        })
+        route.add("rules", rules)
+        route.addProperty("final", mainTag)
+        route.remove("rule_set")
+        route.add("rule_set", JsonArray())
+        root.add("route", route)
+        gson.toJson(root)
+    } catch (e: Exception) {
+        rawConfig
+    }
+}
+
 fun buildConfig(
     proxy: ProxyEntity, forTest: Boolean = false, forExport: Boolean = false
 ): ConfigBuildResult {
@@ -108,8 +163,11 @@ fun buildConfig(
         val bean = proxy.requireBean() as ConfigBean
         if (bean.type == 0) {
             val tagProxy = proxy.displayName()
+            val config = if (!forTest && !forExport && DataStore.globalMode) {
+                buildGlobalModeCustomConfig(bean.config, tagProxy)
+            } else bean.config
             return ConfigBuildResult(
-                bean.config,
+                config,
                 listOf(),
                 proxy.id, //
                 mapOf(tagProxy to listOf(proxy)), //
@@ -956,8 +1014,8 @@ fun buildConfig(
 
         dns.final_ = if (forTest) "dns-direct" else "dns-remote"
 
-        // dns object user rules
-        if (enableDnsRouting) {
+        // dns object user rules（全局模式下不应用用户分流 DNS 规则，避免路由全局但 DNS 仍按规则分流）
+        if (enableDnsRouting && (forTest || !DataStore.globalMode)) {
             userDNSRuleList.forEach {
                 if (!it.checkEmpty()) dns.rules.add(it)
             }
@@ -1058,7 +1116,9 @@ fun buildConfig(
             trafficMap,
             tagMap,
             if (buildSelector) group.id else -1L
-        )
+        ).also {
+            it.configFingerprint = it.config.hashCode().toString()
+        }
     }
 
 }

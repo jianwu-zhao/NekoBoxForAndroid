@@ -193,6 +193,7 @@ object Key {
     const val WEBDAV_PATH = "webdavPath"
 
     const val GLOBAL_MODE = "globalMode"
+    const val FIRST_RUN_MIGRATION_SHOWN = "firstRunMigrationShown"
 }
 
 object TunImplementation {

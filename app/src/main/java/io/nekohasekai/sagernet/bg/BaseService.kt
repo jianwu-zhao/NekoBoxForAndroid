@@ -217,7 +217,10 @@ class BaseService {
             val ent = SagerDatabase.proxyDao.getById(DataStore.selectedProxy) ?: return false
             val tmpBox = ProxyInstance(ent)
             tmpBox.buildConfigTmp()
-            if (tmpBox.lastSelectorGroupId == data.proxy?.lastSelectorGroupId &&
+            // 只有配置内容完全一致（指纹相同）才走“仅切换 selector”快路径；
+            // 任何影响生成的设置（绕过 LAN、DNS、TLS fragment 等）变化都必须完整重建配置。
+            if (tmpBox.config.config == data.proxy?.config?.config &&
+                tmpBox.lastSelectorGroupId == data.proxy?.lastSelectorGroupId &&
                 tmpBox.lastGlobalMode == data.proxy?.lastGlobalMode &&
                 tmpBox.lastProxyApps == data.proxy?.lastProxyApps
             ) {

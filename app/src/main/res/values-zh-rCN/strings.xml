@@ -557,6 +557,12 @@
     <string name="global_mode_summary">绕过所有路由规则,所有流量都通过当前节点</string>
     <string name="global_mode_on">全局模式：开</string>
     <string name="global_mode_off">全局模式：关</string>
+    <string name="vpn_connected_global">%1$s · 全局</string>
+    <string name="global_mode_ignores_apps">全局模式已开启：分应用代理设置会被忽略</string>
+    <string name="check_update_no_release">该仓库暂无发布版本。</string>
+    <string name="migrate_from_other_app_hint">这是独立安装包（com.nb4a.yg）。如需复用原版 NekoBox 的节点，可在原版导出备份，再到这里恢复。</string>
+    <string name="migrate_from_other_app_title">从原版 NekoBoxF 迁移</string>
+    <string name="migrate_from_other_app_go">打开备份</string>
     <string name="network_change_reset_connections">当网络发生变化时重置出站连接</string>
     <string name="wake_reset_connections">当设备从睡眠状态唤醒时重置出站连接</string>
     <string name="backup_in_progress">备份正在进行中</string>
