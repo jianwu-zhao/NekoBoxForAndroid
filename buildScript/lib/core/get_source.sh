@@ -9,7 +9,7 @@ pushd ..
 ####
 
 if [ ! -d "sing-box" ]; then
-  git clone --no-checkout https://github.com/starifly/sing-box.git
+  git clone --no-checkout "${SING_BOX_REPO:-https://github.com/starifly/sing-box.git}"
 fi
 pushd sing-box
 git checkout "$COMMIT_SING_BOX"

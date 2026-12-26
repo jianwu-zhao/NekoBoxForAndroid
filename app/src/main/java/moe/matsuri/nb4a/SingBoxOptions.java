@@ -1907,6 +1907,9 @@ public class SingBoxOptions {
         // Generate note: Listable
         public List<String> cipher_suites;
 
+        // Generate note: Listable
+        public List<String> curve_preferences;
+
         public String certificate;
 
         public String certificate_path;

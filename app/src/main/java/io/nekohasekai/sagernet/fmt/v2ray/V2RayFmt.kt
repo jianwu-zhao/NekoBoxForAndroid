@@ -790,6 +790,11 @@ fun buildSingBoxOutboundTLS(bean: StandardV2RayBean): OutboundTLSOptions? {
             }
         }
         if (bean.certificates.isNotBlank()) certificate = bean.certificates
+        if (bean.curvePreferences.isNotBlank()) {
+            curve_preferences = bean.curvePreferences.listByLineOrComma()
+                .map { it.uppercase() }
+                .filter { it.isNotBlank() }
+        }
         var fp = bean.utlsFingerprint
         if (bean.realityPubKey.isNotBlank()) {
             reality = OutboundRealityOptions().apply {

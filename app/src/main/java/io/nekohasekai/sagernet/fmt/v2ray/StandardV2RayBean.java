@@ -32,6 +32,8 @@ public abstract class StandardV2RayBean extends AbstractBean {
 
     public String utlsFingerprint;
 
+    public String curvePreferences; // TLS curve_preferences, comma-separated
+
     public Boolean allowInsecure;
 
     // --------------------------------------- reality
@@ -116,6 +118,7 @@ public abstract class StandardV2RayBean extends AbstractBean {
         if (JavaUtil.isNullOrBlank(certificates)) certificates = "";
         if (JavaUtil.isNullOrBlank(earlyDataHeaderName)) earlyDataHeaderName = "";
         if (JavaUtil.isNullOrBlank(utlsFingerprint)) utlsFingerprint = "";
+        if (JavaUtil.isNullOrBlank(curvePreferences)) curvePreferences = "";
 
         if (wsMaxEarlyData == null) wsMaxEarlyData = 0;
         if (allowInsecure == null) allowInsecure = false;
@@ -148,7 +151,7 @@ public abstract class StandardV2RayBean extends AbstractBean {
 
     @Override
     public void serialize(ByteBufferOutput output) {
-        output.writeInt(10);
+        output.writeInt(11);
         super.serialize(output);
         output.writeString(uuid);
         output.writeString(encryption);
@@ -229,6 +232,8 @@ public abstract class StandardV2RayBean extends AbstractBean {
         output.writeBoolean(muxBrutal);
         output.writeInt(muxBrutalUpMbps);
         output.writeInt(muxBrutalDownMbps);
+        // v11
+        output.writeString(curvePreferences);
     }
 
     @Override
@@ -366,6 +371,11 @@ public abstract class StandardV2RayBean extends AbstractBean {
             muxBrutal = input.readBoolean();
             muxBrutalUpMbps = input.readInt();
             muxBrutalDownMbps = input.readInt();
+        }
+
+        // v11
+        if (version >= 11) {
+            curvePreferences = input.readString();
         }
 
         // Note: xhttp fields are read in the switch case above when version >= 4

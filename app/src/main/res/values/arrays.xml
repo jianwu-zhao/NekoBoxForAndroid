@@ -716,4 +716,24 @@
         <item>unsafe-raw</item>
     </string-array>
 
+    <string-array name="tls_curve_preferences_entry">
+        <item>Default (auto)</item>
+        <item>X25519MLKEM768</item>
+        <item>X25519MLKEM768 + X25519</item>
+        <item>X25519</item>
+        <item>P256</item>
+        <item>P384</item>
+        <item>P521</item>
+    </string-array>
+
+    <string-array name="tls_curve_preferences_value">
+        <item></item>
+        <item>X25519MLKEM768</item>
+        <item>X25519MLKEM768,X25519</item>
+        <item>X25519</item>
+        <item>P256</item>
+        <item>P384</item>
+        <item>P521</item>
+    </string-array>
+
 </resources>

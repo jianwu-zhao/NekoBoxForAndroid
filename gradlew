@@ -117,6 +117,29 @@ esac
 CLASSPATH=$APP_HOME/gradle/wrapper/gradle-wrapper.jar
 
 
+# Gradle 8.10.2 / AGP 8.8.1 do not support JDK 24+; pick a JDK 17 if needed.
+java_major_version() {
+    "$1/bin/java" -version 2>&1 | head -n 1 | sed -E 's/.*"([0-9]+)(\.[0-9]+)?.*/\1/'
+}
+need_jdk17=false
+if [ -n "$JAVA_HOME" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+    major=$(java_major_version "$JAVA_HOME")
+    if [ -n "$major" ] && [ "$major" -ge 24 ] 2>/dev/null; then
+        need_jdk17=true
+    fi
+else
+    need_jdk17=true
+fi
+if [ "$need_jdk17" = "true" ]; then
+    for candidate in "${JAVA_HOME_17_X64:-}" /usr/lib/jvm/*17* /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17*/x64 /opt/hostedtoolcache/Java_Temurin-Hotspot_jdk/17*; do
+        if [ -n "$candidate" ] && [ -x "$candidate/bin/java" ]; then
+            JAVA_HOME="$candidate"
+            export JAVA_HOME
+            break
+        fi
+    done
+fi
+
 # Determine the Java command to use to start the JVM.
 if [ -n "$JAVA_HOME" ] ; then
     if [ -x "$JAVA_HOME/jre/sh/java" ] ; then

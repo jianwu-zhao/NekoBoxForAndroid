@@ -187,6 +187,14 @@
             app:key="utlsFingerprint"
             app:title="@string/utls_fingerprint"
             app:useSimpleSummaryProvider="true" />
+        <moe.matsuri.nb4a.ui.SimpleMenuPreference
+            app:defaultValue=""
+            app:entries="@array/tls_curve_preferences_entry"
+            app:entryValues="@array/tls_curve_preferences_value"
+            app:icon="@drawable/ic_baseline_security_24"
+            app:key="curvePreferences"
+            app:title="@string/tls_curve_preferences"
+            app:useSimpleSummaryProvider="true" />
         <EditTextPreference
             app:icon="@drawable/ic_baseline_vpn_key_24"
             app:key="realityPubKey"
