@@ -47,8 +47,13 @@ mDNS、Chrome Root Store、kTLS、ICMP 等），以及根治 CI 的脚本补丁�
     `std_server.go`、`reality_server.go` 应用曲线列表；app 侧 `OutboundTLSOptions` 生成加字段、
     UI 加选项（可先做全局默认或高级项）。
   - 影响面小（3-4 个 Go 文件 + 1 个 Kotlin 生成器），可单独 CI 验证。
-- **A2. 同期修 CI 工作流**（需带 `workflow` scope 的 PAT 或网页改）：build/preview/release 加
-  `setup-java@v5`（JDK 17）与 `setup-go` 版本固定，撤掉 `libcore/init.sh` 的 sed 和 `gradle.sh` 注入。
+- **A2. CI 正规化（已完成，无需 workflow scope）**：
+  - `gradlew` 启动时检测当前 JDK，>=24 或未设置时自动定位 JDK 17（`JAVA_HOME_17_X64`、
+    `/usr/lib/jvm/*17*`、hostedtoolcache 17），不再依赖 `gradle.sh` 写 `gradle.properties`；
+  - gomobile 改从 `jianwu-zhao/gomobile` 的 `master2` 分支安装（其 go.mod 已删掉 Go 1.25
+    不再接受的 `godebug gotypesalias=0`），`libcore/init.sh` 的 sed 补丁已移除；
+  - 仍可选：给 `.github/workflows/*.yml` 加 `setup-java` / 固定 Go 版本，这需要带 `workflow`
+    scope 的令牌或网页操作。
 - **A3. 其他低成本上游特性**：Chrome Root Store 选项、kTLS、绑定地址参数等，视需求再做。
 
 ### 路线 B：整体升级到 1.14.x（工程量大，不推荐短期做）
