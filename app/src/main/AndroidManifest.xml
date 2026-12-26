@@ -326,6 +326,24 @@
                 android:value="true" />
         </service>
 
+        <service
+            android:name="io.nekohasekai.sagernet.bg.GlobalModeTileService"
+            android:exported="true"
+            android:foregroundServiceType="systemExempted"
+            android:icon="@drawable/ic_service_idle"
+            android:label="@string/global_mode"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:process=":bg"
+            tools:ignore="ForegroundServicePermission"
+            tools:targetApi="n">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="true" />
+        </service>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.cache"

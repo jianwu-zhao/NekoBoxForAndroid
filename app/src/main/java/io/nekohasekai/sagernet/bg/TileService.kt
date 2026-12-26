@@ -6,9 +6,7 @@ import androidx.annotation.RequiresApi
 import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.aidl.ISagerNetService
-import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.SagerDatabase
-import moe.matsuri.nb4a.utils.Util
 import android.service.quicksettings.TileService as BaseTileService
 
 @RequiresApi(24)
@@ -51,29 +49,6 @@ class TileService : BaseTileService(), SagerConnection.Callback {
         if (isLocked) unlockAndRun(this::toggle) else toggle()
     }
 
-    /** 长按磁贴切换全局模式（普通点击仍为开关服务） */
-    override fun onLongClick() {
-        if (isLocked) unlockAndRun(this::toggleGlobalMode) else toggleGlobalMode()
-    }
-
-    private fun toggleGlobalMode() {
-        DataStore.globalMode = !DataStore.globalMode
-        val isOn = DataStore.globalMode
-        Util.collapseStatusBar(this)
-        android.widget.Toast.makeText(
-            this,
-            getString(if (isOn) R.string.global_mode_on else R.string.global_mode_off),
-            android.widget.Toast.LENGTH_SHORT
-        ).show()
-        if (DataStore.serviceState.canStop) {
-            SagerNet.reloadService()
-        }
-        val svc = connection.service
-        val state = if (svc == null) BaseService.State.Stopped
-            else BaseService.State.values()[svc.state]
-        updateTile(state, null)
-    }
-
     private fun updateTile(serviceState: BaseService.State, profileName: String?) {
         qsTile?.apply {
             label = null
@@ -101,9 +76,6 @@ class TileService : BaseTileService(), SagerConnection.Callback {
                 }
             }
             label = label ?: getString(R.string.app_name)
-            if (DataStore.globalMode) {
-                label = "${getString(R.string.global_mode)}: ${getString(R.string.on)}"
-            }
             updateTile()
         }
     }
