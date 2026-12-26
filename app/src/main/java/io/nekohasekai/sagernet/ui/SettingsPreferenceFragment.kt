@@ -135,6 +135,8 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         if (Build.VERSION.SDK_INT < 28) {
             metedNetwork.remove()
         }
+        findPreference<SwitchPreference>(Key.GLOBAL_MODE)?.onPreferenceChangeListener = reloadListener
+
         isProxyApps = findPreference(Key.PROXY_APPS)!!
         isProxyApps.setOnPreferenceChangeListener { _, newValue ->
             startActivity(Intent(activity, AppManagerActivity::class.java))
@@ -275,6 +277,7 @@ class SettingsPreferenceFragment : PreferenceFragmentCompat() {
         if (::isProxyApps.isInitialized) {
             isProxyApps.isChecked = DataStore.proxyApps
         }
+        findPreference<SwitchPreference>(Key.GLOBAL_MODE)?.isChecked = DataStore.globalMode
         if (::globalCustomConfig.isInitialized) {
             globalCustomConfig.notifyChanged()
         }

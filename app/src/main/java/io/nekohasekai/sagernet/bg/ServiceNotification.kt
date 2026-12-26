@@ -170,10 +170,21 @@ class ServiceNotification(
             val resetUpstreamAction = NotificationCompat.Action.Builder(
                 0, service.getString(R.string.reset_connections),
                 PendingIntent.getBroadcast(
-                    service, 0, Intent(Action.RESET_UPSTREAM_CONNECTIONS), flags
+                    service, 0, Intent(Action.RESET_UPSTREAM_CONNECTIONS).setPackage(service.packageName), flags
                 )
             ).setShowsUserInterface(false).build()
             it.addAction(resetUpstreamAction)
+
+            val globalModeLabel = (service as Context).getString(
+                if (DataStore.globalMode) R.string.global_mode_on else R.string.global_mode_off
+            )
+            val globalModeAction = NotificationCompat.Action.Builder(
+                0, globalModeLabel,
+                PendingIntent.getBroadcast(
+                    service, 0, Intent(Action.GLOBAL_MODE_TOGGLE).setPackage(service.packageName), flags
+                )
+            ).setShowsUserInterface(false).build()
+            it.addAction(globalModeAction)
         }
     }
 

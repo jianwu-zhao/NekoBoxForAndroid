@@ -74,6 +74,11 @@ class BaseService {
                     }
                 }
 
+                Action.GLOBAL_MODE_TOGGLE -> {
+                    DataStore.globalMode = !DataStore.globalMode
+                    service.reload()
+                }
+
                 else -> service.stopRunner()
             }
         }
@@ -212,7 +217,10 @@ class BaseService {
             val ent = SagerDatabase.proxyDao.getById(DataStore.selectedProxy) ?: return false
             val tmpBox = ProxyInstance(ent)
             tmpBox.buildConfigTmp()
-            if (tmpBox.lastSelectorGroupId == data.proxy?.lastSelectorGroupId) {
+            if (tmpBox.lastSelectorGroupId == data.proxy?.lastSelectorGroupId &&
+                tmpBox.lastGlobalMode == data.proxy?.lastGlobalMode &&
+                tmpBox.lastProxyApps == data.proxy?.lastProxyApps
+            ) {
                 return true
             }
             return false
@@ -343,6 +351,7 @@ class BaseService {
                         addAction(PowerManager.ACTION_DEVICE_IDLE_MODE_CHANGED)
                     }
                     addAction(Action.RESET_UPSTREAM_CONNECTIONS)
+                    addAction(Action.GLOBAL_MODE_TOGGLE)
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     registerReceiver(

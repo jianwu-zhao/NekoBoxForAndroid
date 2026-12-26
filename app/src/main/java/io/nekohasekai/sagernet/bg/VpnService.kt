@@ -142,7 +142,8 @@ class VpnService : BaseVpnService(),
 
         // app route
         val packageName = packageName
-        val proxyApps = DataStore.proxyApps
+        // 全局模式语义：忽略分应用代理选择，所有应用都走 VPN
+        val proxyApps = DataStore.proxyApps && !DataStore.globalMode
         var bypass = DataStore.bypass
         val workaroundSYSTEM = false /* DataStore.tunImplementation == TunImplementation.SYSTEM */
         val needBypassRootUid = workaroundSYSTEM || data.proxy!!.config.trafficMap.values.any {

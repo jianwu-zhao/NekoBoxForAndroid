@@ -120,6 +120,11 @@
 
     <PreferenceCategory app:title="@string/cag_route">
         <SwitchPreference
+            app:icon="@drawable/baseline_public_24"
+            app:key="globalMode"
+            app:summary="@string/global_mode_summary"
+            app:title="@string/global_mode" />
+        <SwitchPreference
             app:icon="@drawable/ic_navigation_apps"
             app:key="proxyApps"
             app:summary="@string/proxied_apps_summary"
