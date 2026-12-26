@@ -92,6 +92,60 @@ private fun parseDnsHosts(value: String): Map<String, List<String>> {
     return hosts.mapValues { (_, addresses) -> addresses.distinct() }
 }
 
+private fun splitDnsHostPort(authority: String): Pair<String, Int?> {
+    val a = authority.trim()
+    if (a.startsWith("[")) {
+        val end = a.indexOf(']')
+        if (end > 0) {
+            val host = a.substring(1, end)
+            val portPart = a.substring(end + 1)
+            val port = if (portPart.startsWith(":")) portPart.substring(1).toIntOrNull() else null
+            return host to port
+        }
+    }
+    if (a.count { it == ':' } == 1) {
+        val idx = a.lastIndexOf(':')
+        val port = a.substring(idx + 1).toIntOrNull()
+        if (port != null) return a.substring(0, idx) to port
+    }
+    return a to null
+}
+
+private fun parseDnsServerAddress(address: String): Map<String, Any> {
+    val raw = sanitizeDnsEntry(address)
+    val lower = raw.lowercase()
+    if (lower == "local") return mapOf("type" to "local")
+    val schemeIdx = raw.indexOf("://")
+    if (schemeIdx < 0) {
+        val (host, port) = splitDnsHostPort(raw)
+        val map = mutableMapOf<String, Any>("type" to "udp", "server" to host)
+        if (port != null && port != 53) map["server_port"] = port
+        return map
+    }
+    val scheme = raw.substring(0, schemeIdx).lowercase()
+    val rest = raw.substring(schemeIdx + 3)
+    val pathIdx = rest.indexOf('/')
+    val authority = (if (pathIdx >= 0) rest.substring(0, pathIdx) else rest).substringAfterLast('@')
+    val path = if (pathIdx >= 0) rest.substring(pathIdx) else ""
+    val (host, port) = splitDnsHostPort(authority)
+    if (scheme == "dhcp") {
+        val map = mutableMapOf<String, Any>("type" to "dhcp")
+        if (host.isNotEmpty() && host != "auto") map["interface"] = host
+        return map
+    }
+    val type = when (scheme) {
+        "https", "h3", "tls", "quic", "tcp", "udp" -> scheme
+        else -> "udp"
+    }
+    val map = mutableMapOf<String, Any>("type" to type, "server" to host)
+    if (port != null) map["server_port"] = port
+    if (type == "https" || type == "h3") {
+        val p = if (path.isEmpty() || path == "/") "/dns-query" else path
+        if (p != "/dns-query") map["path"] = p
+    }
+    return map
+}
+
 private fun serverHostOf(bean: AbstractBean): String? {
     val fallback = bean.serverAddress?.takeIf { it.isNotBlank() }
     if (bean is ConfigBean) {
@@ -261,6 +315,19 @@ fun buildConfig(
         }
     }
 
+    fun autoDnsDomainStrategy(s: String): String? {
+        if (s.isNotEmpty()) {
+            return s
+        }
+        return when (ipv6Mode) {
+            IPv6Mode.DISABLE -> "ipv4_only"
+            IPv6Mode.ENABLE -> "prefer_ipv4"
+            IPv6Mode.PREFER -> "prefer_ipv6"
+            IPv6Mode.ONLY -> "ipv6_only"
+            else -> null
+        }
+    }
+
     return MyOptions().apply {
 	if (!forTest) {
             experimental = ExperimentalOptions().apply {
@@ -296,19 +363,7 @@ fun buildConfig(
             servers = mutableListOf()
             rules = mutableListOf()
             independent_cache = true
-        }
-
-        fun autoDnsDomainStrategy(s: String): String? {
-            if (s.isNotEmpty()) {
-                return s
-            }
-            return when (ipv6Mode) {
-                IPv6Mode.DISABLE -> "ipv4_only"
-                IPv6Mode.ENABLE -> "prefer_ipv4"
-                IPv6Mode.PREFER -> "prefer_ipv6"
-                IPv6Mode.ONLY -> "ipv6_only"
-                else -> null
-            }
+            strategy = autoDnsDomainStrategy(SingBoxOptionsUtil.domainStrategy("dns-remote"))
         }
 
         inbounds = mutableListOf()
@@ -323,25 +378,25 @@ fun buildConfig(
                     TunImplementation.SYSTEM -> "system"
                     else -> "mixed"
                 }
-                endpoint_independent_nat = true
                 mtu = DataStore.mtu
-                domain_strategy = genDomainStrategy(DataStore.resolveDestination)
                 auto_route = true
                 strict_route = DataStore.strictRoute
-                sniff = needSniff
-                sniff_override_destination = needSniffOverride
+                udp_mapping = "endpoint_independent"
+                udp_filtering = "endpoint_independent"
                 when (ipv6Mode) {
                     IPv6Mode.DISABLE -> {
-                        inet4_address = listOf(VpnService.PRIVATE_VLAN4_CLIENT + "/28")
+                        address = listOf(VpnService.PRIVATE_VLAN4_CLIENT + "/28")
                     }
 
                     IPv6Mode.ONLY -> {
-                        inet6_address = listOf(VpnService.PRIVATE_VLAN6_CLIENT + "/126")
+                        address = listOf(VpnService.PRIVATE_VLAN6_CLIENT + "/126")
                     }
 
                     else -> {
-                        inet4_address = listOf(VpnService.PRIVATE_VLAN4_CLIENT + "/28")
-                        inet6_address = listOf(VpnService.PRIVATE_VLAN6_CLIENT + "/126")
+                        address = listOf(
+                            VpnService.PRIVATE_VLAN4_CLIENT + "/28",
+                            VpnService.PRIVATE_VLAN6_CLIENT + "/126"
+                        )
                     }
                 }
             })
@@ -350,9 +405,6 @@ fun buildConfig(
                 tag = TAG_MIXED
                 listen = bind
                 listen_port = DataStore.mixedPort
-                domain_strategy = genDomainStrategy(DataStore.resolveDestination)
-                sniff = needSniff
-                sniff_override_destination = needSniffOverride
                 if (DataStore.mixedInboundHasAuth) {
                     users = listOf(User().also { u ->
                         u.username = DataStore.mixedUsername
@@ -368,6 +420,13 @@ fun buildConfig(
         route = RouteOptions().apply {
             auto_detect_interface = true
             override_android_vpn = true
+            run {
+                val resolver = mutableMapOf<String, Any>("server" to "dns-direct")
+                SingBoxOptionsUtil.domainStrategy("server").takeIf { it.isNotEmpty() }?.let {
+                    resolver["strategy"] = it
+                }
+                default_domain_resolver = resolver
+            }
             rules = mutableListOf()
             rule_set = mutableListOf()
 
@@ -574,9 +633,6 @@ fun buildConfig(
                             domainListDNSDirectForce.add("full:$serverAddress")
                         }
                     }
-                    _hack_config_map["domain_strategy"] =
-                        if (forTest) "" else defaultServerDomainStrategy
-
                     _hack_config_map["tag"] = tagOut
 
                     _hack_custom_config = bean.customOutboundJson
@@ -867,8 +923,8 @@ fun buildConfig(
                         -2L -> {
                             if (shouldAddDnsRule) {
                                 userDNSRuleList += makeDnsRuleObj().apply {
-                                    server = "dns-block"
-                                    disable_cache = true
+                                    action = "predefined"
+                                    rcode = "NOERROR"
                                 }
                             }
 
@@ -878,8 +934,8 @@ fun buildConfig(
                                     if (tag.startsWith("ruleset-") && tagInfo != null && !tagInfo.second) {
                                         userDNSRuleList += DNSRule_DefaultOptions().apply {
                                             rule_set = mutableListOf(tag)
-                                            server = "dns-block"
-                                            disable_cache = true
+                                            action = "predefined"
+                                            rcode = "NOERROR"
                                         }
                                     }
                                 }
@@ -974,40 +1030,40 @@ fun buildConfig(
             }
         }
 
-        dns.servers.add(DNSServerOptions().apply {
-            address = "rcode://success"
-            tag = "dns-block"
-        })
+        fun addDnsServer(tag: String, address: String, detour: String?, domainResolver: String?) {
+            val map = parseDnsServerAddress(address)
+            val type = map["type"] as String
+            val serverOpts = DNSServerOptions().apply {
+                this.tag = tag
+                this.type = type
+                this.server = map["server"] as? String
+                this.server_port = map["server_port"] as? Int
+                this.path = map["path"] as? String
+                this.detour = detour
+                this.domain_resolver = domainResolver
+            }
+            (map["interface"] as? String)?.let { serverOpts._hack_config_map["interface"] = it }
+            dns.servers.add(serverOpts)
+        }
 
         dns.servers.add(DNSServerOptions().apply {
-            address = "local"
+            type = "local"
             tag = "dns-local"
             detour = TAG_DIRECT
         })
 
         directDNS.firstOrNull().let {
-            dns.servers.add(DNSServerOptions().apply {
-                address = it ?: throw Exception("No direct DNS, check your settings!")
-                tag = "dns-direct"
-                detour = TAG_DIRECT
-                address_resolver = "dns-local"
-                strategy = autoDnsDomainStrategy(SingBoxOptionsUtil.domainStrategy(tag))
-            })
+            addDnsServer("dns-direct", it ?: throw Exception("No direct DNS, check your settings!"), TAG_DIRECT, "dns-local")
         }
 
         remoteDns.firstOrNull().let {
             // Always use direct DNS for urlTest
-            if (!forTest) dns.servers.add(DNSServerOptions().apply {
-                address = it ?: throw Exception("No remote DNS, check your settings!")
-                tag = "dns-remote"
-                address_resolver = "dns-direct"
-                strategy = autoDnsDomainStrategy(SingBoxOptionsUtil.domainStrategy(tag))
-            })
+            if (!forTest) addDnsServer("dns-remote", it ?: throw Exception("No remote DNS, check your settings!"), null, "dns-direct")
         }
         if (dnsHosts.isNotEmpty()) {
             dns.servers.add(DNSServerOptions().apply {
+                type = "hosts"
                 tag = TAG_DNS_HOSTS
-                _hack_config_map["type"] = "hosts"
                 _hack_config_map["predefined"] = dnsHosts
             })
         }
@@ -1045,17 +1101,13 @@ fun buildConfig(
                 source_ip_cidr = listOf("224.0.0.0/3", "ff00::/8")
                 action = "reject"
             })
-            // FakeDNS obj
+            // FakeDNS obj (sing-box 1.14: fakeip is a DNS server type)
             if (useFakeDns) {
-                dns.fakeip = DNSFakeIPOptions().apply {
-                    enabled = true
+                dns.servers.add(DNSServerOptions().apply {
+                    type = "fakeip"
+                    tag = "dns-fake"
                     inet4_range = "198.18.0.0/15"
                     inet6_range = "fc00::/18"
-                }
-                dns.servers.add(DNSServerOptions().apply {
-                    address = "fakeip"
-                    tag = "dns-fake"
-                    strategy = "ipv4_only"
                 })
                 dns.rules.add(DNSRule_DefaultOptions().apply {
                     inbound = listOf(deviceInboundTag)
@@ -1066,15 +1118,10 @@ fun buildConfig(
             }
             if (dnsHosts.isNotEmpty()) {
                 dns.rules.add(0, DNSRule_DefaultOptions().apply {
+                    preferred_by = listOf(TAG_DNS_HOSTS)
                     server = TAG_DNS_HOSTS
-                    _hack_config_map["ip_accept_any"] = true
                 })
             }
-            // avoid loopback
-            dns.rules.add(0, DNSRule_DefaultOptions().apply {
-                outbound = mutableListOf("any")
-                server = "dns-direct"
-            })
             // force bypass (always top DNS rule)
             if (domainListDNSDirectForce.isNotEmpty()) {
                 dns.rules.add(0, DNSRule_DefaultOptions().apply {
@@ -1089,18 +1136,28 @@ fun buildConfig(
                 if (hosts.isNullOrEmpty()) return@forEach
 
                 val serverTag = "dns-sub-$gid"
-                dns.servers.add(DNSServerOptions().apply {
-                    address = resolver
-                    tag = serverTag
-                    detour = TAG_DIRECT
-                    if (!resolver.isIpAddress()) {
-                        address_resolver = "dns-direct"
-                    }
-                    strategy = autoDnsDomainStrategy(SingBoxOptionsUtil.domainStrategy("server"))
-                })
+                addDnsServer(serverTag, resolver, TAG_DIRECT, if (resolver.isIpAddress()) null else "dns-direct")
                 dns.rules.add(0, DNSRule_DefaultOptions().apply {
                     makeSingBoxRule(hosts)
                     server = serverTag
+                })
+            }
+        }
+
+        if (!forTest) {
+            val inboundTags = if (isVPN && !DataStore.enableHevTun) listOf("tun-in", TAG_MIXED) else listOf(TAG_MIXED)
+            if (DataStore.resolveDestination) {
+                route.rules.add(0, Rule_DefaultOptions().apply {
+                    inbound = inboundTags
+                    action = "resolve"
+                    strategy = genDomainStrategy(true)
+                })
+            }
+            if (needSniff) {
+                route.rules.add(0, Rule_DefaultOptions().apply {
+                    inbound = inboundTags
+                    action = "sniff"
+                    override_destination = needSniffOverride
                 })
             }
         }

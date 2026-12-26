@@ -331,6 +331,20 @@ public class SingBoxOptions {
 
         public String tag;
 
+        public String type;
+
+        public String server;
+
+        public Integer server_port;
+
+        public String path;
+
+        public String domain_resolver;
+
+        public String inet4_range;
+
+        public String inet6_range;
+
         public String address;
 
         public String address_resolver;
@@ -1084,6 +1098,8 @@ public class SingBoxOptions {
 
         public Boolean concurrent_dial;
 
+        public Object default_domain_resolver;
+
     }
 
 
@@ -1269,6 +1285,14 @@ public class SingBoxOptions {
         public Boolean disable_cache;
 
         public Integer rewrite_ttl;
+
+        public String action;
+
+        public String rcode;
+
+        public List<String> preferred_by;
+
+        public String strategy;
 
     }
 
@@ -2830,6 +2854,13 @@ public class SingBoxOptions {
         public String interface_name;
 
         public Integer mtu;
+
+        // Generate note: Listable
+        public List<String> address;
+
+        public String udp_mapping;
+
+        public String udp_filtering;
 
         // Generate note: Listable
         public List<String> inet4_address;
@@ -4536,6 +4567,10 @@ public class SingBoxOptions {
 
         public String outbound;
 
+        public String strategy;
+
+        public Boolean override_destination;
+
     }
 
     public static class DNSRule_DefaultOptions extends DNSRule {
@@ -4613,6 +4648,14 @@ public class SingBoxOptions {
         public Boolean disable_cache;
 
         public Integer rewrite_ttl;
+
+        public String action;
+
+        public String rcode;
+
+        public List<String> preferred_by;
+
+        public String strategy;
 
     }
 
