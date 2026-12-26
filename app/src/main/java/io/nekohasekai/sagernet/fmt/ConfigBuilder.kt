@@ -1049,11 +1049,10 @@ fun buildConfig(
         dns.servers.add(DNSServerOptions().apply {
             type = "local"
             tag = "dns-local"
-            detour = TAG_DIRECT
         })
 
         directDNS.firstOrNull().let {
-            addDnsServer("dns-direct", it ?: throw Exception("No direct DNS, check your settings!"), TAG_DIRECT, "dns-local")
+            addDnsServer("dns-direct", it ?: throw Exception("No direct DNS, check your settings!"), null, "dns-local")
         }
 
         remoteDns.firstOrNull().let {
@@ -1136,7 +1135,7 @@ fun buildConfig(
                 if (hosts.isNullOrEmpty()) return@forEach
 
                 val serverTag = "dns-sub-$gid"
-                addDnsServer(serverTag, resolver, TAG_DIRECT, if (resolver.isIpAddress()) null else "dns-direct")
+                addDnsServer(serverTag, resolver, null, if (resolver.isIpAddress()) null else "dns-direct")
                 dns.rules.add(0, DNSRule_DefaultOptions().apply {
                     makeSingBoxRule(hosts)
                     server = serverTag
