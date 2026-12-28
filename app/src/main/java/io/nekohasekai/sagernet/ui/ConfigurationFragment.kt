@@ -51,6 +51,7 @@ import io.nekohasekai.sagernet.R
 import io.nekohasekai.sagernet.SagerNet
 import io.nekohasekai.sagernet.aidl.TrafficData
 import io.nekohasekai.sagernet.bg.BaseService
+import io.nekohasekai.sagernet.bg.proto.BatchUrlTest
 import io.nekohasekai.sagernet.bg.proto.UrlTest
 import io.nekohasekai.sagernet.database.DataStore
 import io.nekohasekai.sagernet.database.GroupManager
@@ -1125,7 +1126,8 @@ class ConfigurationFragment @JvmOverloads constructor(
         val mainJob = runOnDefaultDispatcher {
             val profilesList = SagerDatabase.proxyDao.getByGroup(group.id)
             test.proxyN = profilesList.size
-            val profiles = ConcurrentLinkedQueue(profilesList)
+            val (batchProfiles, singleProfiles) = profilesList.partition { BatchUrlTest.isEligible(it) }
+            val profiles = ConcurrentLinkedQueue(singleProfiles)
             repeat(DataStore.connectionTestConcurrent) {
                 testJobs.add(launch(Dispatchers.IO) {
                     val urlTest = UrlTest() // note: this is NOT in bg process
@@ -1146,6 +1148,61 @@ class ConfigurationFragment @JvmOverloads constructor(
                         }
 
                         test.update(profile)
+                    }
+                })
+            }
+            if (batchProfiles.isNotEmpty()) {
+                testJobs.add(launch(Dispatchers.IO) {
+                    try {
+                        val instance = BatchUrlTest.create(batchProfiles)
+                        try {
+                            BatchUrlTest.run(
+                                instance,
+                                batchProfiles,
+                                DataStore.connectionTestURL,
+                                DataStore.connectionTestTimeout,
+                                maxOf(32, DataStore.connectionTestConcurrent * 4)
+                            ) { profile, result, error ->
+                                if (error == null) {
+                                    profile.status = 1
+                                    profile.ping = result
+                                } else {
+                                    profile.status = 3
+                                    profile.error = error.readableMessage
+                                }
+                                test.update(profile)
+                            }
+                        } finally {
+                            runCatching { instance.box.close() }
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        Logs.w(e)
+                        // batch setup failed: fall back to per-profile instances
+                        val fallback = ConcurrentLinkedQueue(batchProfiles)
+                        val workers = List(maxOf(1, DataStore.connectionTestConcurrent)) {
+                            launch(Dispatchers.IO) {
+                                val urlTest = UrlTest()
+                                while (isActive) {
+                                    val profile = fallback.poll() ?: break
+                                    profile.status = 0
+                                    try {
+                                        val result = urlTest.doTest(profile)
+                                        profile.status = 1
+                                        profile.ping = result
+                                    } catch (e: PluginManager.PluginNotFoundException) {
+                                        profile.status = 2
+                                        profile.error = e.readableMessage
+                                    } catch (e: Exception) {
+                                        profile.status = 3
+                                        profile.error = e.readableMessage
+                                    }
+                                    test.update(profile)
+                                }
+                            }
+                        }
+                        workers.joinAll()
                     }
                 })
             }

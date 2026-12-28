@@ -7,10 +7,13 @@ import (
 	"io"
 	"libcore/device"
 	"log"
+	"net"
+	"net/http"
 	"runtime"
 	"runtime/debug"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/matsuridayo/libneko/protect_server"
 	"github.com/matsuridayo/libneko/speedtest"
@@ -20,8 +23,10 @@ import (
 
 	box "github.com/sagernet/sing-box"
 	"github.com/sagernet/sing-box/common/conntrack"
+	"github.com/sagernet/sing-box/common/dialer"
 	"github.com/sagernet/sing-box/constant"
 	"github.com/sagernet/sing-box/option"
+	"github.com/sagernet/sing/common/metadata"
 	"github.com/sagernet/sing/service"
 	"github.com/sagernet/sing/service/pause"
 )
@@ -227,6 +232,27 @@ func UrlTest(i *BoxInstance, link string, timeout int32) (latency int32, err err
 		connectionTracker = mainInstance.v2api.StatsService()
 	}
 	return speedtest.UrlTest(boxapi.CreateProxyHttpClient(mainInstance.Box, connectionTracker), link, timeout, speedtest.UrlTestStandard_RTT)
+}
+
+// UrlTestOutbound tests a single outbound tag inside a shared box instance.
+func UrlTestOutbound(i *BoxInstance, tag string, link string, timeout int32) (latency int32, err error) {
+	defer device.DeferPanicToError("box.UrlTestOutbound", func(err_ error) { err = err_ })
+	if i == nil {
+		return 0, errors.New("box instance is nil")
+	}
+	if tag == "" {
+		return 0, errors.New("outbound tag is empty")
+	}
+	detourDialer := dialer.NewDetour(i.Box.Outbound(), tag, true)
+	transport := &http.Transport{
+		TLSHandshakeTimeout:   3 * time.Second,
+		ResponseHeaderTimeout: 3 * time.Second,
+	}
+	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		return detourDialer.DialContext(ctx, network, metadata.ParseSocksaddr(addr))
+	}
+	client := &http.Client{Transport: transport}
+	return speedtest.UrlTest(client, link, timeout, speedtest.UrlTestStandard_RTT)
 }
 
 var protectCloser io.Closer

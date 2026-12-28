@@ -210,7 +210,8 @@ fun buildGlobalModeCustomConfig(rawConfig: String, tagProxy: String): String {
 }
 
 fun buildConfig(
-    proxy: ProxyEntity, forTest: Boolean = false, forExport: Boolean = false
+    proxy: ProxyEntity, forTest: Boolean = false, forExport: Boolean = false,
+    extraTestProfiles: List<ProxyEntity> = emptyList()
 ): ConfigBuildResult {
 
     if (proxy.type == TYPE_CONFIG) {
@@ -716,6 +717,14 @@ fun buildConfig(
         } else {
             val mainTag = buildChain(0, proxy)
             tagMap[proxy.id] = mainTag
+        }
+        // batch url-test: add all other profiles as outbounds into the same config
+        if (forTest && extraTestProfiles.isNotEmpty()) {
+            extraTestProfiles.forEach { extra ->
+                if (!tagMap.containsKey(extra.id)) {
+                    tagMap[extra.id] = buildChain(extra.id, extra)
+                }
+            }
         }
         // build outbounds from route item
         extraProxies.forEach { (key, p) ->
