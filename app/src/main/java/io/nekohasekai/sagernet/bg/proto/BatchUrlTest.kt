@@ -4,6 +4,7 @@ import io.nekohasekai.sagernet.database.ProxyEntity
 import io.nekohasekai.sagernet.database.SagerDatabase
 import io.nekohasekai.sagernet.fmt.buildConfig
 import io.nekohasekai.sagernet.fmt.internal.ChainBean
+import io.nekohasekai.sagernet.ktx.Logs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -70,8 +71,13 @@ object BatchUrlTest {
         return Instance(box, config.profileTagMap)
     }
 
-    suspend fun run(
-        instance: Instance,
+    /**
+     * Test all eligible profiles. If the shared config fails to build (a bad or
+     * unsupported outbound), bisect until the offending profile is isolated, so
+     * the rest of the group keeps the fast path. A single bad profile falls back
+     * to the classic per-profile test and its error is recorded.
+     */
+    suspend fun runAll(
         profiles: List<ProxyEntity>,
         link: String,
         timeout: Int,
@@ -79,22 +85,62 @@ object BatchUrlTest {
         onResult: (ProxyEntity, Int, Throwable?) -> Unit
     ) = coroutineScope {
         val semaphore = Semaphore(concurrency.coerceAtLeast(1))
-        for (profile in profiles) {
-            launch(Dispatchers.IO) {
-                semaphore.withPermit {
-                    val latency = try {
-                        val tag = instance.tags[profile.id]
-                            ?: throw IllegalStateException("No outbound tag for profile ${profile.id}")
-                        Libcore.urlTestOutbound(instance.box, tag, link, timeout)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        runCatching { onResult(profile, 0, e) }
-                        return@withPermit
+
+        suspend fun runGroup(group: List<ProxyEntity>) {
+            if (group.isEmpty()) return
+            val instance = try {
+                create(group)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (group.size == 1) {
+                    val profile = group[0]
+                    Logs.w("batch url-test: cannot build shared config for ${profile.displayName()}", e)
+                    // single bad profile: fall back to per-profile test so it is still tested
+                    try {
+                        val result = TestInstance(profile, link, timeout).doTest()
+                        runCatching { onResult(profile, result, null) }
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (ce: Exception) {
+                        runCatching { onResult(profile, 0, ce) }
                     }
-                    runCatching { onResult(profile, latency, null) }
+                    return
                 }
+                val mid = group.size / 2
+                Logs.w("batch url-test: split ${group.size} -> $mid + ${group.size - mid}: ${e.message}")
+                coroutineScope {
+                    launch { runGroup(group.subList(0, mid)) }
+                    launch { runGroup(group.subList(mid, group.size)) }
+                }
+                return
+            }
+            try {
+                val tags = instance.tags
+                coroutineScope {
+                    for (profile in group) {
+                        launch(Dispatchers.IO) {
+                            semaphore.withPermit {
+                                val latency = try {
+                                    val tag = tags[profile.id]
+                                        ?: throw IllegalStateException("No outbound tag for profile ${profile.id}")
+                                    Libcore.urlTestOutbound(instance.box, tag, link, timeout)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    runCatching { onResult(profile, 0, e) }
+                                    return@withPermit
+                                }
+                                runCatching { onResult(profile, latency, null) }
+                            }
+                        }
+                    }
+                }
+            } finally {
+                runCatching { instance.box.close() }
             }
         }
+
+        runGroup(profiles)
     }
 }
