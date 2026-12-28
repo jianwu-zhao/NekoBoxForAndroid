@@ -1052,7 +1052,15 @@ fun buildConfig(
         })
 
         directDNS.firstOrNull().let {
-            addDnsServer("dns-direct", it ?: throw Exception("No direct DNS, check your settings!"), null, "dns-local")
+            if (forTest) {
+                // urlTest: use system local DNS so each test instance skips DoH transport setup
+                dns.servers.add(DNSServerOptions().apply {
+                    type = "local"
+                    tag = "dns-direct"
+                })
+            } else {
+                addDnsServer("dns-direct", it ?: throw Exception("No direct DNS, check your settings!"), null, "dns-local")
+            }
         }
 
         remoteDns.firstOrNull().let {
