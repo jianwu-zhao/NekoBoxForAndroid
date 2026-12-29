@@ -363,6 +363,13 @@
     <string name="connection_test_refused">Connection refused</string>
     <string name="connection_test_unreachable">Unreachable</string>
     <string name="connection_test_timeout_error">Timeout</string>
+    <string name="connection_test_tls_error">TLS handshake failed</string>
+    <string name="connection_test_config_error">Configuration error</string>
+    <string name="connection_test_elapsed">Time %1$ds</string>
+    <string name="connection_test_split"> · split %1$d</string>
+    <string name="connection_test_fallback"> · fallback %1$d</string>
+    <string name="connection_test_retest"> · retested %1$d (recovered %2$d)</string>
+    <string name="connection_test_dns_error">Domain resolution failed</string>
     <string name="append_http_proxy">Append HTTP Proxy to VPN</string>
     <string name="append_http_proxy_sum">HTTP proxy will be used directly from (browser/ some
         supported apps), without going through the virtual NIC device (Android 10+)</string>

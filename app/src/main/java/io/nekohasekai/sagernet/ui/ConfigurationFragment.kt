@@ -898,14 +898,33 @@ class ConfigurationFragment @JvmOverloads constructor(
         val results: MutableSet<ProxyEntity> = ConcurrentHashMap.newKeySet()
         var proxyN = 0
         val finishedN = AtomicInteger(0)
+        val startedAt = SystemClock.elapsedRealtime()
+        var batchSession: BatchUrlTest.Session? = null
 
         fun update(profile: ProxyEntity) {
+            var isNew = false
             if (dialogStatus.get() != 2) {
-                results.add(profile)
+                isNew = results.add(profile)
             }
             runOnMainDispatcher {
                 val context = context ?: return@runOnMainDispatcher
-                val progress = finishedN.addAndGet(1)
+                val progress = if (isNew) finishedN.addAndGet(1) else finishedN.get()
+                val session = batchSession
+                val stats = if (session?.batchStarted == true) {
+                    val elapsed = (SystemClock.elapsedRealtime() - startedAt) / 1000
+                    val sb = StringBuilder()
+                    sb.append("\n").append(getString(R.string.connection_test_elapsed, elapsed))
+                    if (session.splitCount.get() > 0) {
+                        sb.append(getString(R.string.connection_test_split, session.splitCount.get()))
+                    }
+                    if (session.fallbackCount.get() > 0) {
+                        sb.append(getString(R.string.connection_test_fallback, session.fallbackCount.get()))
+                    }
+                    if (session.retried.get() > 0) {
+                        sb.append(getString(R.string.connection_test_retest, session.retried.get(), session.recovered.get()))
+                    }
+                    sb.toString()
+                } else ""
                 val status = dialogStatus.get()
                 notification?.updateNotification(
                     progress,
@@ -967,7 +986,7 @@ class ConfigurationFragment @JvmOverloads constructor(
                 }
 
                 binding.nowTesting.text = text
-                binding.progress.text = "$progress / $proxyN"
+                binding.progress.text = "$progress / $proxyN$stats"
             }
         }
 
@@ -1152,13 +1171,16 @@ class ConfigurationFragment @JvmOverloads constructor(
                 })
             }
             if (batchProfiles.isNotEmpty()) {
+                val batchSession = BatchUrlTest.Session()
+                test.batchSession = batchSession
                 testJobs.add(launch(Dispatchers.IO) {
                     try {
                         BatchUrlTest.runAll(
                             batchProfiles,
                             DataStore.connectionTestURL,
                             DataStore.connectionTestTimeout,
-                            maxOf(64, DataStore.connectionTestConcurrent * 4)
+                            maxOf(64, DataStore.connectionTestConcurrent * 4),
+                            batchSession
                         ) { profile, result, error ->
                             if (error == null) {
                                 profile.status = 1

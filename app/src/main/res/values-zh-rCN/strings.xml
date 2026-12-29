@@ -303,6 +303,13 @@
     <string name="connection_test_tcp_ping_unavailable">TCPing 不可用</string>
     <string name="connection_test_refused">连接重置</string>
     <string name="connection_test_timeout_error">超时</string>
+    <string name="connection_test_tls_error">TLS 握手失败</string>
+    <string name="connection_test_config_error">配置错误</string>
+    <string name="connection_test_elapsed">用时 %1$ds</string>
+    <string name="connection_test_split"> · 拆批 %1$d</string>
+    <string name="connection_test_fallback"> · 回退 %1$d</string>
+    <string name="connection_test_retest"> · 复测 %1$d（恢复 %2$d）</string>
+    <string name="connection_test_dns_error">域名解析失败</string>
     <string name="connection_test_unreachable">不可达</string>
     <string name="tile_title">开关</string>
     <string name="append_http_proxy">追加 HTTP 代理至 VPN</string>

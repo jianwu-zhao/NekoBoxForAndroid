@@ -244,9 +244,13 @@ func UrlTestOutbound(i *BoxInstance, tag string, link string, timeout int32) (la
 		return 0, errors.New("outbound tag is empty")
 	}
 	detourDialer := dialer.NewDetour(i.Box.Outbound(), tag, true)
+	testTimeout := time.Duration(timeout) * time.Millisecond
+	if testTimeout <= 0 {
+		testTimeout = 3 * time.Second
+	}
 	transport := &http.Transport{
-		TLSHandshakeTimeout:   3 * time.Second,
-		ResponseHeaderTimeout: 3 * time.Second,
+		TLSHandshakeTimeout:   testTimeout,
+		ResponseHeaderTimeout: testTimeout,
 	}
 	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		return detourDialer.DialContext(ctx, network, metadata.ParseSocksaddr(addr))

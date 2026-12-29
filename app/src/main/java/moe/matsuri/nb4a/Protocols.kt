@@ -53,12 +53,34 @@ object Protocols {
     fun genFriendlyMsg(msg: String): String {
         val msgL = msg.lowercase()
         return when {
+            msgL.contains("unexpected http status") -> {
+                val code = msg.substringAfterLast(':').trim().toIntOrNull() ?: 0
+                app.getString(R.string.connection_test_error_status_code, code)
+            }
+
             msgL.contains("timeout") || msgL.contains("deadline") -> {
                 app.getString(R.string.connection_test_timeout_error)
             }
 
-            msgL.contains("refused") || msgL.contains("closed pipe") -> {
+            msgL.contains("tls") || msgL.contains("handshake") || msgL.contains("certificate") -> {
+                app.getString(R.string.connection_test_tls_error)
+            }
+
+            msgL.contains("no such host") || msgL.contains("dns") || msgL.contains("server misbehaving") || msgL.contains("name resolution") -> {
+                app.getString(R.string.connection_test_dns_error)
+            }
+
+            msgL.contains("refused") || msgL.contains("closed pipe") || msgL.contains("reset by peer") -> {
                 app.getString(R.string.connection_test_refused)
+            }
+
+            msgL.contains("unreachable") || msgL.contains("no route") -> {
+                app.getString(R.string.connection_test_unreachable)
+            }
+
+            msgL.contains("unknown outbound") || msgL.contains("unmarshal") || msgL.contains("parse") ||
+                msgL.contains("missing") || msgL.contains("invalid config") || msgL.contains("build config") -> {
+                app.getString(R.string.connection_test_config_error)
             }
 
             else -> msg
